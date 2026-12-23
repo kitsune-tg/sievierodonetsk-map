@@ -1,0 +1,180 @@
+"""Build only in an isolated staging directory. Never mutate site/ during a run."""
+import argparse, hashlib, html, io, json, math, os, re, shutil, subprocess, tempfile
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import urlparse
+from zoneinfo import ZoneInfo
+from defusedxml import ElementTree as ET
+from PIL import Image, ImageOps
+
+ROOT = Path(__file__).resolve().parents[1]
+SITE = ROOT / 'site'
+CACHE = ROOT / '.sync'
+MID = '1e1nrKzKeFwd3RZix1LFkNeuagLJUDao'
+SOURCE = 'https://www.google.com/maps/d/'
+KML = SOURCE+'kml?mid='+MID+'&forcekml=1'
+VIEW = SOURCE+'viewer?mid='+MID
+LAYERS = ['Обвали будинків','Демонтаж будинків','Запланований демонтаж',
+          'Частковий демонтаж','Усунення наслідків']
+PALETTE = ['#ce3926','#252937','#d88707','#8652b0','#0076ab','#008570','#974557','#5868c5','#ad6506','#517248']
+TODAY = datetime.now(ZoneInfo('Europe/Kyiv')).strftime('%d.%m.%Y')
+
+def fetch(url):
+    # Retry network and HTTP failures, cap each response, disallow insecure redirects.
+    r = subprocess.run(['curl','-fsSL','--proto','=https','--proto-redir','=https',
+                        '--max-redirs','5','--retry','2','--connect-timeout','12',
+                        '--max-time','60','--max-filesize','41943040','--',url],
+                       stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=200)
+    if r.returncode or not r.stdout:
+        raise RuntimeError('Download failed: '+urlparse(url).hostname+' / curl '+str(r.returncode))
+    return r.stdout
+
+def parse(raw):
+    doc = ET.fromstring(raw,forbid_dtd=True)
+    for el in doc.iter():
+        el.tag = el.tag.split('}')[-1]
+    rows, names, seen = [], LAYERS.copy(), set()
+    for folder in doc.findall('.//Folder'):
+        title = folder.findtext('name','').strip()
+        layer = next((i for i,prefix in enumerate(LAYERS)
+                      if title.casefold().startswith(prefix.casefold())),None)
+        if layer is None:
+            layer = len(names)
+            names.append(title or 'Інший шар')
+        if layer in seen or layer >= len(PALETTE):
+            raise ValueError('Ambiguous layer: '+title)
+        seen.add(layer)
+        for item in folder.findall('Placemark'):
+            name = item.findtext('name','').strip()
+            coords = item.findtext('Point/coordinates','').strip().split(',')
+            x,y = map(float,coords[:2])
+            if not name or not (-180<=x<=180 and -90<=y<=90):
+                raise ValueError('Bad name or position')
+            desc = item.findtext('description','')
+            text = html.unescape(re.sub('<[^>]*>','',re.sub(r'<br\s*/?>','\n',desc,flags=re.I))).strip()
+            media = (item.findtext(".//Data[@name='gx_media_links']/value") or '').split()
+            if not media:
+                media = [html.unescape(s) for s in re.findall(r"""<img\b[^>]*\bsrc=["']([^'"]+)""",desc,re.I)]
+            for u in media:
+                host = urlparse(u)
+                if host.scheme!='https' or not (host.netloc=='mymaps.usercontent.google.com'
+                    or re.fullmatch(r'lh\d+\.googleusercontent\.com',host.netloc)):
+                    raise ValueError('Unexpected photo host for '+name)
+            rows.append(dict(n=name,i=layer,x=x,y=y,t=text,u=media))
+    if not rows or len(rows)!=len(doc.findall('.//Placemark')):
+        raise ValueError('Empty or unsupported KML structure')
+    return [n if i in seen else '' for i,n in enumerate(names)], rows
+
+def meta(page):
+    v = re.search(r'resourcekey\\?",(\d+),true,(?:true|false),',page)
+    stamp = re.search(r'\[(\d{10}),\d+\],\[(\d{10}),\d+\]',page[v.end():v.end()+3000]) if v else None
+    return (int(v[1]) if v else None, stamp[0] if stamp else '')
+
+def position(p):
+    return f"{p['x']:.7f},{p['y']:.7f}"
+
+def identity(p):
+    return position(p)+'/'+str(p['i'])
+
+def strip_media(rows):
+    return [dict(p,u=len(p['u'])) for p in rows]
+
+def js(path,key,value):
+    path.write_text('const '+key+'='+json.dumps(value,ensure_ascii=False),encoding='utf8')
+
+def store_photo(raw,directory):
+    name = hashlib.sha256(raw).hexdigest()+'.webp'
+    dest = directory/name
+    if not (SITE/"photos"/name).is_file() and not dest.exists():
+        with Image.open(io.BytesIO(raw)) as im:
+            if im.width*im.height>60000000:
+                raise ValueError('Oversize image')
+            im.draft('RGB',(1200,1200))
+            im = ImageOps.exif_transpose(im)
+            im.thumbnail((1000,1000))
+            im.convert('RGB').save(dest,quality=77)
+    return name
+
+def run(args):
+    out=ROOT/'_site'
+    state_path=CACHE/'state.json'
+    baseline=json.loads((ROOT/'snapshot.json').read_text('utf8'))
+    old=json.loads(state_path.read_text("utf8")) if state_path.exists() and not args.offline else baseline
+    state=old.copy()
+    if not args.offline:
+        names, rows=parse(args.kml.read_bytes() if args.kml else fetch(KML))
+        try:
+            count,rev=meta((args.viewer.read_bytes() if args.viewer else fetch(VIEW)).decode('utf8'))
+        except Exception:
+            count,rev=None,''
+        if count:
+            state.update(views=count,date=TODAY)
+        else:
+            print('::warning::Viewer unavailable. Keeping dated counter.')
+        if not args.allow_shrink and (len(rows)<.75*len(old['rows']) or
+            sum(len(p['u']) for p in rows)<.75*sum(len(p['u']) for p in old['rows'])):
+            raise ValueError('Large drop in records or photos. Verify source before manual approval.')
+        # Temporary media URLs rotate with each export. Compare the map revision and structure.
+        if args.refresh or not rev or rev!=old['revision'] or strip_media(rows)!=strip_media(old['rows']):
+            with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+                def download(t):
+                    k,j,u=t
+                    raw=(args.raw/f'{k}-{j}').read_bytes() if args.raw else fetch(u)
+                    return k,j,store_photo(raw,Path(tmp))
+                tasks=[(k,j,u) for k,p in enumerate(rows) for j,u in enumerate(p['u'])]
+                with ThreadPoolExecutor(5) as pool:
+                    for k,j,name in pool.map(download,tasks):
+                        rows[k]['u'][j]=name
+                CACHE.mkdir(exist_ok=True)
+                for f in Path(tmp).glob('*.webp'):
+                    if not (SITE/'photos'/f.name).exists():
+                        f.replace(CACHE/f.name)
+            state.update(rows=rows,revision=rev)
+        state['layers']=names
+    rows=state['rows']
+    if out.exists():
+        shutil.rmtree(out)
+    shutil.copytree(SITE,out,ignore=shutil.ignore_patterns('photos'))
+    (out/'photos').mkdir()
+    files={u for p in rows for u in p['u']}
+    for f in files:
+        if not re.fullmatch('[a-f0-9]{64}\\.webp',f):
+            raise ValueError('Invalid photo path')
+        src=SITE/'photos'/f
+        if not src.exists():
+            src=CACHE/f
+        with Image.open(src) as im:
+            im.verify()
+        shutil.copyfile(src,out/'photos'/f)
+    reference=json.loads((ROOT/'reference.json').read_text('utf8'))
+    geography=[reference.get(position(p),{'area':'Не визначено'}) for p in rows]
+    js(out/'geo.js','geo',geography)
+    js(out/'data.js','data',rows)
+    js(out/'settings.js','settings',dict(names=state['layers'],colors=PALETTE,views=state['views'],date=state['date']))
+    page=out/'index.html'
+    if args.base:
+        if not re.fullmatch(r'https://[a-zA-Z0-9._/-]+',args.base):
+            raise ValueError('Invalid Pages URL')
+        page.write_text(page.read_text('utf8').replace('content="./','content="'+args.base.rstrip('/')+'/'),'utf8')
+    changed=state!=old
+    if changed:
+        CACHE.mkdir(exist_ok=True)
+        (CACHE/'new.json').write_text(json.dumps(state,ensure_ascii=False),'utf8')
+        (CACHE/'new.json').replace(state_path)
+        for f in CACHE.glob('*.webp'):
+            if f.name not in files:
+                f.unlink()
+    if os.getenv('GITHUB_OUTPUT'):
+        with open(os.environ['GITHUB_OUTPUT'],'a') as log:
+            print('changed='+str(changed).lower(),file=log)
+    print(len(rows),'points,',len(files),'unique photos,',sum('poly' in g for g in geography),'matched outlines; views:',state['views'],state['date'],'changed:',changed)
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    for flag in ['offline','refresh','allow-shrink']:
+        parser.add_argument('--'+flag,action='store_true')
+    for flag in ['kml','viewer','raw']:
+        parser.add_argument('--'+flag,type=Path)
+    parser.add_argument('--base',default='')
+    run(parser.parse_args())

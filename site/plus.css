@@ -1,0 +1,34 @@
+nav,#modes,.actions,#tools,#zoomBar{display:flex;align-items:center;gap:4px}
+nav,#modes{margin:14px 0;background:var(--card);border-radius:9px;padding:3px}
+nav button,#modes button{flex:1;font-size:12px;padding:9px 3px}
+#tools{position:absolute;top:15px;right:12px;z-index:505}
+#tools button{font-size:20px;box-shadow:0 1px 6px #0003}
+.folded main,.wide main{grid-template-columns:1fr}
+.folded aside,.wide aside,[hidden]{display:none!important}
+.folded section,.wide section{height:100%}
+#ticks{word-spacing:7px;text-align:center;font-size:11px;color:var(--muted)}
+#time{padding:0;accent-color:var(--accent)}
+#period,#hint{font-size:12px;color:var(--muted)}
+#hint{margin:-6px 0 10px}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.metrics div{padding:13px 9px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:11px}
+.metrics strong{display:block;font-size:21px;color:var(--accent);margin-bottom:5px}
+.bar{display:flex;text-align:left;width:100%;margin-bottom:4px;gap:6px;position:relative;overflow:hidden;font-size:12px}
+.bar:after{content:'';position:absolute;bottom:0;left:0;width:var(--pct);height:3px;background:linear-gradient(90deg,#09c7fa,#9254ff)}
+.cluster,.number span{display:grid;place-items:center;border-radius:22px;color:white;border:2px solid white;background:#2547af;box-shadow:0 1px 7px #0007;font:bold 13px e-Ukraine}
+.number span{height:25px;font-size:11px;text-shadow:0 1px 2px #111}
+#photo{cursor:zoom-in}
+.actions{flex-wrap:wrap;margin-top:10px;font-size:12px}
+.actions button,.event{background:var(--bg);color:var(--accent)}
+.actions a{padding:8px 2px}
+.event{display:block;width:100%;margin:7px 0;text-align:left;border-left:3px solid #7361ff}
+.event span{display:block;font-size:12px;color:var(--muted);margin-top:5px;line-height:1.5;overflow-wrap:anywhere}
+#zoom{width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;border:0;background:#030913;color:white}
+#zoom[open]{display:grid;grid-template-rows:auto 1fr auto}
+#zoomBar,#caption{justify-content:center;padding:10px;text-align:center;font-size:13px}
+#zoomBar button{color:#fff;background:#192b46;min-width:36px}
+#viewport{overflow:auto;min-height:0;min-width:0}
+#big{display:block;object-fit:contain;cursor:grab}
+#caption a{color:#85ccff}
+#detail{z-index:1500}
+@media(max-width:720px){#tools{right:5px;top:8px}#tools button{padding:6px 8px;font-size:17px}#bases{left:5px;top:8px}#bases button{padding:7px 5px;font-size:11px}#ticks{word-spacing:4px}nav{margin:9px 0}}

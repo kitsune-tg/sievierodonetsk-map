@@ -1,0 +1,83 @@
+name: Sync Google My Maps and deploy Pages
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+    inputs:
+      snapshot:
+        description: 'Publish bundled copy without Google'
+        type: boolean
+        default: false
+      refresh:
+        description: 'Recheck every photo even if map revision is unchanged'
+        type: boolean
+        default: false
+      allow_shrink:
+        description: 'Allow verified removal of more than 25% of records or photos'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  pages: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/configure-pages@v5
+        id: pages
+      - uses: actions/cache/restore@v4
+        if: ${{ !inputs.snapshot }}
+        with:
+          path: .sync
+          key: map-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            map-v1-
+      - name: Import and validate
+        id: sync
+        env:
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
+          OFFLINE: ${{ inputs.snapshot }}
+          FORCE: ${{ inputs.refresh }}
+          ALLOW: ${{ inputs.allow_shrink }}
+        run: |
+          args=()
+          if [[ "$OFFLINE" == true ]]; then args+=(--offline); fi
+          if [[ "$FORCE" == true ]]; then args+=(--refresh); fi
+          if [[ "$ALLOW" == true ]]; then args+=(--allow-shrink); fi
+          python scripts/sync.py --base "$BASE_URL" "${args[@]}"
+          for file in _site/*.js; do node --check "$file"; done
+      - uses: actions/cache/save@v4
+        if: steps.sync.outputs.changed == 'true'
+        with:
+          path: .sync
+          key: map-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish
+        id: deployment
+        uses: actions/deploy-pages@v4
