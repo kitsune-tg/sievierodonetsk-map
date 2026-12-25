@@ -2,8 +2,14 @@ const $=id=>document.getElementById(id),m=L.map('map',{zoomControl:false,zoomSna
 L.control.zoom({position:'bottomright'}).addTo(m)
 const names=settings.names,colors=settings.colors
 let base,visible,layerRequest=0,clearGoogle=()=>{}
-;['Світла','Темна','Супутник'].forEach((n,i)=>{
+;['Світла','Темна','Супутник (за 2024 р.)'].forEach((n,i)=>{
 let b=document.createElement('button');b.textContent=n;$('bases').append(b)
+if(i===2){
+ b.title='Esri · Сіверськодонецьк, 2024 рік'
+ const year=document.createElement('span')
+ year.className='esri-year';year.textContent='(за 2024 р.)'
+ b.replaceChildren('Супутник ',year)
+}
 b.onclick=()=>{layerRequest++;clearGoogle();document.getElementById('googleMenu')?.setAttribute('hidden','');document.getElementById('googleToggle')?.setAttribute('aria-expanded','false');if(base)m.removeLayer(base)
 $('map').className=$('map').className.replace(/ theme[01234]/g,'')+' theme'+i;
 base=L.tileLayer(i===2?'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}':'https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:i===2?18:19,attribution:i===2?'Tiles © Esri, Maxar, Earthstar Geographics':'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(m)
