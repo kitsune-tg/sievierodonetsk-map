@@ -73,7 +73,8 @@ function previewHouse(p,marker){
 }
 
 // Optional Google Map Tiles API. Only a referrer-restricted browser key belongs here.
-{
+const googleTabEnabled=false
+if(googleTabEnabled){
  const key=settings.googleTilesKey||''
  const panel=$('bases'),menu=document.createElement('div'),toggle=document.createElement('button')
  const notice=document.createElement('div')
