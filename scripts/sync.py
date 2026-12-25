@@ -1,4 +1,5 @@
 """Build only in an isolated staging directory. Never mutate site/ during a run."""
+import pages
 import argparse, hashlib, html, io, json, math, os, re, shutil, subprocess, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -149,9 +150,20 @@ def run(args):
         shutil.copyfile(src,out/'photos'/f)
     reference=json.loads((ROOT/'reference.json').read_text('utf8'))
     geography=[reference.get(position(p),{'area':'Не визначено'}) for p in rows]
+    stats=None
+    if not args.offline:
+        history=old.get('photoHistory')
+        if not history and not args.kml and args.base.rstrip('/')=='https://kitsune-tg.github.io/sievierodonetsk-map':
+            try:
+                history=json.loads(fetch(args.base.rstrip('/')+'/photo-history.json'))
+            except Exception:
+                print('::warning::Starting photo tracking from the current import')
+        state['photoHistory'],stats=pages.track(files,history,datetime.now(ZoneInfo('Europe/Kyiv')).date())
+        (out/'photo-history.json').write_text(json.dumps(state['photoHistory']),'utf8')
+    pages.build(out,rows,geography,state['layers'],args.base)
     js(out/'geo.js','geo',geography)
     js(out/'data.js','data',rows)
-    js(out/'settings.js','settings',dict(names=state['layers'],colors=PALETTE,views=state['views'],date=state['date']))
+    js(out/'settings.js','settings',dict(recent=stats,names=state['layers'],colors=PALETTE,views=state['views'],date=state['date']))
     page=out/'index.html'
     if args.base:
         if not re.fullmatch(r'https://[a-zA-Z0-9._/-]+',args.base):
@@ -159,6 +171,9 @@ def run(args):
         page.write_text(page.read_text('utf8').replace('content="./','content="'+args.base.rstrip('/')+'/'),'utf8')
     # Only date a verified live import. Snapshot builds have no reliable sync time.
     markup=page.read_text('utf8')
+    if args.base:
+        markup=markup.replace('<meta charset=utf-8>','<meta charset=utf-8>\n<link rel="canonical" href="'+args.base.rstrip('/')+'/">',1)
+        page.write_text(markup,"utf8")
     source_header='<header><span id=count>'
     if not args.offline and not args.kml and source_header in markup:
         synced=datetime.now(ZoneInfo('Europe/Kyiv'))

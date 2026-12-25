@@ -73,6 +73,12 @@ function interactNumber(p){L.marker(p.ll,{icon:L.divIcon({className:'number',ico
 function report(){
  let r=$('report')
  r.innerHTML='<h2>Архів міста</h2><div class=metrics>'+[[total(data),'Унікальні адреси'],[data.length,'Записи'],[data.reduce((s,p)=>s+p.u.length,0),'Фото в записах'],[Number(settings.views).toLocaleString('uk-UA'),'Перегляди оригіналу']].map(([n,t])=>'<div><strong>'+n+'</strong>'+t+'</div>').join('')+'</div><p><a href="https://www.google.com/maps/d/viewer?mid=1e1nrKzKeFwd3RZix1LFkNeuagLJUDao" target="_blank">Google My Maps ↗</a> · '+esc(settings.date)+'. Лічильник оригіналу без відвідувань цього сайту.</p><p>Весь архів. Будинки рахуємо за нормалізованими адресами. Адреса може бути в кількох категоріях. Натисніть рядок, щоб знайти її на мапі.</p>'
+ if(settings.recent){
+   const line=document.createElement('div')
+   line.style.cssText='background:var(--card);padding:12px 14px;border-radius:10px;font-size:13px;line-height:1.55'
+   line.innerHTML='<strong style="font-size:23px;color:var(--accent)">'+Number(settings.recent.count)+'</strong> · Нові фото за 30 днів<div style="color:var(--muted);font-size:11px">Облік із '+esc(settings.recent.start)+'. Рахуємо унікальні фото з архіву за датою першої появи на сайті.</div>'
+   r.querySelector('.metrics').after(line)
+ }
  function rows(title,defs){
  let h=document.createElement('h3');h.textContent=title;r.append(h)
  let arr=defs.map(([t,f])=>[t,f,total(data.filter(f))]),max=Math.max(1,...arr.map(x=>x[2]))
@@ -93,10 +99,16 @@ function enhance(p){
  let actions=document.createElement('div');actions.className='actions'
  const star=button('',()=>{if(fav.has(p.key))fav.delete(p.key);else fav.add(p.key);try{localStorage.setItem('favs',JSON.stringify([...fav]))}catch{}sync();if(only){render();if(!fav.has(p.key))$('detail').hidden=true}})
  function sync(){star.textContent=fav.has(p.key)?'★ В обраних':'☆ В обрані'}sync()
- const share=button('Поділитися',async()=>{let url=location.origin+location.pathname+'#'+p.slug
+ const share=button('Поділитися',async()=>{let url=p.house?new URL('./houses/'+p.house+'/',location.href).href:location.origin+location.pathname+'#'+p.slug
  try{if(navigator.share){await navigator.share({title:p.n,url});return}await navigator.clipboard.writeText(url);share.textContent='Скопійовано'}catch(e){if(e.name!=='AbortError')prompt('Посилання на будинок',url)}})
  const link=document.createElement('a');link.href='https://t.me/Kitsune_Pryimalnya_bot';link.target='_blank';link.textContent='Надіслати фото ↗'
  actions.append(star,share,link)
+ if(p.house){
+   const page=document.createElement('a')
+   page.href='./houses/'+p.house+'/'
+   page.textContent='Сторінка будинку ↗'
+   actions.append(page)
+ }
  $('gallery').after(actions)
  $('gallery').onclick=e=>{if(e.target.id==='photo'&&!$('overlay'))viewer(p,+e.target.alt.split(' ')[1]-1)}
  let related=data.filter(x=>x.key===p.key)

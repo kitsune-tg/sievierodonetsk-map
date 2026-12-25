@@ -1,5 +1,10 @@
 <!doctype html><html lang=uk><meta charset=utf-8>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-src 'none'; script-src 'self' 'sha256-x7nVa+dylj1IpxIZRwvI1d0D8cAc75lW+nR7JAesmAw=' 'sha256-5Lyr8y7E8xbuoxu6G4s/77dxllIcBFnR48AW+WfTdzU=' 'sha256-xyVamawC+SEjRTuPljnBLjERthpP4E0nTPF9PmgH8qE=' 'sha256-ytvGIiln4r4Prral4D78ZFwVSd95WD0KUme1qH3+vJo=' https://www.googletagmanager.com; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://server.arcgisonline.com https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; font-src 'self'; upgrade-insecure-requests">
+<link rel="manifest" href="./app.webmanifest">
+<meta name="theme-color" content="#07162e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Мапа міста">
+<script defer src="./install.js"></script>
 <meta name=viewport content="width=device-width,initial-scale=1"><title>Обвал та демонтаж будинків у Сіверськодонецьку</title>
 <link rel="icon" href="./favicon.ico"><link rel="icon" sizes="32x32" href="./icon32.png"><link rel="icon" sizes="64x64" href="./icon64.png"><link rel="apple-touch-icon" href="./icon180.png">
 <meta property="og:title" content="Обвал та демонтаж будинків у Сіверськодонецьку">
@@ -57,9 +62,17 @@ appearance()
 <header>Шари мапи<button id=reset>Скинути фільтри</button></header><div id=filters></div>
 <div id=modes><button id=normal class=on>Будинки</button><button id=thermal>Теплова мапа</button></div><p id=hint>Наблизьте мапу, щоб побачити контури та номери.</p><header>Згадки за роками <button id=alltime>Усі роки</button></header><input id=time type=range min=2022 max=2027 value=2027 aria-label="Рік згадки"><div id=ticks>2022 2023 2024 2025 2026 Усі</div><p id=period></p><select hidden id=year aria-label="Рік у тексті"><option value="">Усі роки й записи без дати</option></select>
 <header><span id=count></span><a href="https://www.google.com/maps/d/viewer?mid=1e1nrKzKeFwd3RZix1LFkNeuagLJUDao" target=_blank>Оригінал ↗</a></header>
-<p>Автор мапи — <a href="https://t.me/kitsunetg" target=_blank>@kitsunetg</a>. Фото з відкритих джерел.</p><button id="aboutOpen" aria-haspopup="dialog" aria-controls="aboutMap"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="7"/><path d="M8 7v5M8 4v1.5"/></svg>Про мапу</button><div id=list></div></div></aside>
+<p>Автор мапи — <a href="https://t.me/kitsunetg" target=_blank>@kitsunetg</a>. Фото з відкритих джерел.</p><button id="aboutOpen" aria-haspopup="dialog" aria-controls="aboutMap"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="7"/><path d="M8 7v5M8 4v1.5"/></svg>Про мапу</button><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;margin:0 0 12px">
+<a href="./houses/">Усі адреси ↗</a>
+<button hidden id="installApp" aria-expanded="false" aria-controls="installHelp" style="color:var(--accent);background:var(--card);font-size:12px;padding:8px 10px;border:1px solid var(--line);border-radius:9px">Встановити мапу</button>
+</div>
+<div hidden id="installHelp" style="background:var(--card);padding:12px;border-radius:10px;font-size:12px;line-height:1.6">
+<b>iPhone</b> · Відкрийте мапу в Safari, натисніть “Поділитися”, потім “На початковий екран” і “Додати”.<br>
+<b>Android</b> · У меню Chrome виберіть “Додати на головний екран” або “Встановити додаток”.<br>
+<b>Комп’ютер</b> · Відкрийте меню Chrome або Edge й виберіть встановлення сайту як застосунку. Для роботи потрібен інтернет.
+</div><div id=list></div></div></aside>
 <section><div id=tools><button id=fold title="Панель" aria-label="Панель">☰</button><button id=expand title="На весь екран" aria-label="На весь екран">⛶</button></div><div id=map></div><div id=bases></div><button id=fit title="Показати всі знайдені адреси">⊙</button><article hidden id=detail></article></section></main>
-<script src=l.js></script><script src=settings.js></script><script src=data.js></script><dialog id=zoom><div id=zoomBar></div><div id=viewport><img id=big alt="Фото будинку"></div><div id=caption></div></dialog><script src=geo.js></script><script src=heat.js></script><script src=baseline.js></script><script src=plus.js?v=9></script><script src=app.js?v=7></script><dialog id="aboutMap" aria-labelledby="aboutTitle">
+<script src=l.js></script><script src=settings.js></script><script src=data.js></script><dialog id=zoom><div id=zoomBar></div><div id=viewport><img id=big alt="Фото будинку"></div><div id=caption></div></dialog><script src=geo.js></script><script src=heat.js></script><script src=baseline.js></script><script src=plus.js?v=10></script><script src=app.js?v=7></script><dialog id="aboutMap" aria-labelledby="aboutTitle">
 <div id="aboutHead"><h2 id="aboutTitle">Про мапу</h2><button id="aboutClose" autofocus aria-label="Закрити вікно">×</button></div>
 <div id="aboutText">
 <p>Я створив цю мапу, щоб мешканці Сіверськодонецька могли знайти свій будинок і побачити, як він змінювався з 2022 року.</p>

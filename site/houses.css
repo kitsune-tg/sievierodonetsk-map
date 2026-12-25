@@ -1,0 +1,13 @@
+@font-face{font-family:Ukraine;src:url(Medium.woff2);font-weight:600;font-display:swap}
+@font-face{font-family:Ukraine;src:url(Regular.woff2);font-display:swap}
+body{margin:0;background:#07162e;color:#edf5ff;font:16px/1.65 Ukraine,Arial,sans-serif}
+main{max-width:850px;margin:auto;padding:36px 5vw 64px;overflow-wrap:anywhere}
+a{color:#80d5ff;text-underline-offset:4px}
+h1{font-size:clamp(28px,5vw,48px);line-height:1.22;color:#8bcdff;background:linear-gradient(115deg,#28e1ff,#a3aaff,#fc92e9);background-clip:text;-webkit-text-fill-color:transparent}
+article{margin:24px 0;padding:20px;background:#102544;border-radius:18px}
+h2{font-size:20px;margin:0}
+p{white-space:pre-line;color:#c1d0e8}
+.go{display:inline-block;padding:12px 18px;background:#2654ba;border-radius:10px;color:white;text-decoration:none}
+div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px}
+img{display:block;width:100%;height:230px;object-fit:contain;background:#07162e;border-radius:10px}
+li{padding:7px 0}
