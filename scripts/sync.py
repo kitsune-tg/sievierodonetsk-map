@@ -157,6 +157,19 @@ def run(args):
         if not re.fullmatch(r'https://[a-zA-Z0-9._/-]+',args.base):
             raise ValueError('Invalid Pages URL')
         page.write_text(page.read_text('utf8').replace('content="./','content="'+args.base.rstrip('/')+'/'),'utf8')
+    # Only date a verified live import. Snapshot builds have no reliable sync time.
+    markup=page.read_text('utf8')
+    source_header='<header><span id=count>'
+    if not args.offline and not args.kml and source_header in markup:
+        synced=datetime.now(ZoneInfo('Europe/Kyiv'))
+        stamp=(
+            '<div id="map-sync" style="font-size:12px;line-height:1.55;color:var(--muted)">'
+            'Синхронізовано '
+            f'<time datetime="{synced.isoformat(timespec="minutes")}">'
+            f'{synced:%d.%m.%Y, %H:%M}</time> (Київ)</div>'
+        )
+        end=markup.index('</header>',markup.index(source_header))+len('</header>')
+        page.write_text(markup[:end]+stamp+markup[end:],'utf8')
     changed=state!=old
     if changed:
         CACHE.mkdir(exist_ok=True)
