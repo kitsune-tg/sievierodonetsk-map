@@ -163,7 +163,7 @@ def run(args):
     pages.build(out,rows,geography,state['layers'],args.base)
     js(out/'geo.js','geo',geography)
     js(out/'data.js','data',rows)
-    js(out/'settings.js','settings',dict(recent=stats,names=state['layers'],colors=PALETTE,views=state['views'],date=state['date']))
+    js(out/'settings.js','settings',dict(googleTilesKey=os.getenv('GOOGLE_TILES_BROWSER_KEY','').strip(),recent=stats,names=state['layers'],colors=PALETTE,views=state['views'],date=state['date']))
     page=out/'index.html'
     if args.base:
         if not re.fullmatch(r'https://[a-zA-Z0-9._/-]+',args.base):

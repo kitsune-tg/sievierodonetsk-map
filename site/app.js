@@ -1,12 +1,12 @@
 const $=id=>document.getElementById(id),m=L.map('map',{zoomControl:false,zoomSnap:.25,maxZoom:19,minZoom:12}).setView([48.947,38.506],15)
 L.control.zoom({position:'bottomright'}).addTo(m)
 const names=settings.names,colors=settings.colors
-let base,visible
+let base,visible,layerRequest=0,clearGoogle=()=>{}
 ;['Світла','Темна','Супутник'].forEach((n,i)=>{
 let b=document.createElement('button');b.textContent=n;$('bases').append(b)
-b.onclick=()=>{if(base)m.removeLayer(base)
-$('map').className=$('map').className.replace(/ theme[012]/g,'')+' theme'+i;
-base=L.tileLayer(i===2?'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}':'https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:i===2?'Tiles © Esri, Maxar, Earthstar Geographics':'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(m)
+b.onclick=()=>{layerRequest++;clearGoogle();document.getElementById('googleMenu')?.setAttribute('hidden','');document.getElementById('googleToggle')?.setAttribute('aria-expanded','false');if(base)m.removeLayer(base)
+$('map').className=$('map').className.replace(/ theme[01234]/g,'')+' theme'+i;
+base=L.tileLayer(i===2?'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}':'https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:i===2?18:19,attribution:i===2?'Tiles © Esri, Maxar, Earthstar Geographics':'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(m)
 document.querySelectorAll('#bases button').forEach(x=>x.classList.toggle('on',x===b))}
 if(i===(dark?1:0))b.click()})
 const group=L.layerGroup().addTo(m),dot=i=>'<i style="--c:'+colors[i]+'"></i>',esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -64,4 +64,103 @@ function previewHouse(p,marker){
  card.append(btn)
  }
  L.popup({className:'houseBubble',offset:[0,-8],maxWidth:Math.min(275,m.getSize().x-58),autoPanPaddingTopLeft:[10,62],autoPanPaddingBottomRight:[10,12]}).setLatLng(p.ll).setContent(card).openOn(m)
+}
+
+// Optional Google Map Tiles API. Only a referrer-restricted browser key belongs here.
+{
+ const key=settings.googleTilesKey||''
+ const panel=$('bases'),menu=document.createElement('div'),toggle=document.createElement('button')
+ const notice=document.createElement('div')
+ menu.id='googleMenu';menu.hidden=true;notice.hidden=true;notice.setAttribute('role','status')
+ toggle.id='googleToggle';toggle.textContent='Google ▾';toggle.setAttribute('aria-controls',menu.id)
+ panel.append(toggle,menu)
+ const links=[]
+ function openMenu(open){
+   menu.hidden=!open
+   toggle.setAttribute('aria-expanded',String(open))
+   if(open)updateLinks()
+ }
+ function updateLinks(){
+   const c=m.getCenter().wrap()
+   for(const [a,mode] of links){
+     a.href='https://www.google.com/maps/@?'+new URLSearchParams({api:'1',map_action:'map',basemap:mode,center:c.lat.toFixed(7)+','+c.lng.toFixed(7),zoom:Math.round(m.getZoom())})
+   }
+ }
+ for(const [mode,label] of [['roadmap','Карта'],['satellite','Супутник']]){
+   if(key){
+     const choice=document.createElement('button')
+     choice.textContent='Google · '+label
+     choice.onclick=()=>start(mode)
+     menu.append(choice)
+   }
+   const a=document.createElement('a');a.target='_blank';a.rel='noopener noreferrer'
+   a.textContent=(key?'Відкрити · ':'Google · ')+label+' ↗'
+   a.onclick=()=>openMenu(false);links.push([a,mode]);menu.append(a)
+ }
+ menu.append(notice)
+ toggle.onclick=()=>openMenu(menu.hidden)
+ document.addEventListener('click',e=>{if(!menu.contains(e.target)&&!toggle.contains(e.target))openMenu(false)})
+ panel.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){openMenu(false);toggle.focus();e.stopPropagation()}})
+ m.on('moveend',()=>{if(!menu.hidden)updateLinks()})
+ openMenu(false)
+ const endpoint='https://tile.googleapis.com/'
+ const sessions=new Map()
+ async function request(path,params,body){
+   const res=await fetch(endpoint+path+'?'+new URLSearchParams({...params,key}),{
+     signal:AbortSignal.timeout(12000),...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+   })
+   if(!res.ok)throw Error('Google Maps')
+   return res.json()
+ }
+ async function start(mode){
+   const id=++layerRequest
+   notice.textContent='Завантаження…';notice.hidden=false
+   function fail(){
+     if(id!==layerRequest)return
+     sessions.delete(mode)
+     if(base?.googleLayer)panel.children[dark?1:0].click()
+     notice.textContent='Шар недоступний. Відкрийте Google Maps за посиланням ↗'
+     notice.hidden=false;openMenu(true)
+   }
+   try{
+     let session=sessions.get(mode)
+     if(!session||Number(session.expiry)*1000<Date.now()+60000){
+       session=await request('v1/createSession',{}, {mapType:mode,language:'uk',region:'UA'})
+       if(!session.session)throw Error('Missing session')
+       sessions.set(mode,session)
+     }
+     if(id!==layerRequest)return
+     const token=session.session
+     async function attribution(){
+       const b=m.getBounds()
+       const view=await request('tile/v1/viewport',{session:token,zoom:Math.round(m.getZoom()),north:b.getNorth(),south:b.getSouth(),east:b.getEast(),west:b.getWest()})
+       if(!view.copyright)throw Error('Missing attribution')
+       return 'Google Maps · '+esc(view.copyright)
+     }
+     let credit=await attribution()
+     if(id!==layerRequest)return
+     const layer=L.tileLayer(endpoint+'v1/2dtiles/{z}/{x}/{y}?'+new URLSearchParams({key,session:token}),{maxZoom:19,attribution:credit})
+     layer.googleLayer=true
+     clearGoogle();m.removeLayer(base)
+     base=layer
+     $('map').className=$('map').className.replace(/ theme[0-4]/g,'')+' theme'+(mode==='roadmap'?3:4)
+     for(const el of panel.children)el.classList.toggle('on',el===toggle)
+     toggle.textContent=mode==='roadmap'?'Google ▾':'Google Sat ▾'
+     let version=0,errors=0
+     async function refresh(){
+       const seq=++version
+       try{
+         const next=await attribution()
+         if(seq!==version||layer!==base||credit===next)return
+         m.attributionControl.removeAttribution(credit)
+         layer.options.attribution=credit=next
+         m.attributionControl.addAttribution(credit)
+       }catch{if(layer===base&&seq===version)fail()}
+     }
+     clearGoogle=()=>{m.off('moveend',refresh);layer.off('tileerror');toggle.textContent='Google ▾';notice.hidden=true;clearGoogle=()=>{}}
+     layer.on('tileerror',()=>{if(++errors>=3)fail()}).on('tileload',()=>{errors=0})
+     layer.addTo(m);m.on('moveend',refresh)
+     notice.hidden=true;openMenu(false)
+   }catch{fail()}
+ }
 }

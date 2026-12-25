@@ -49,6 +49,7 @@ jobs:
       - name: Import and validate
         id: sync
         env:
+          GOOGLE_TILES_BROWSER_KEY: ${{ vars.GOOGLE_TILES_BROWSER_KEY }}
           BASE_URL: ${{ steps.pages.outputs.base_url }}
           OFFLINE: ${{ inputs.snapshot }}
           FORCE: ${{ inputs.refresh }}
