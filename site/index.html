@@ -1,5 +1,5 @@
 <!doctype html><html lang=uk><meta charset=utf-8>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-src 'none'; script-src 'self' 'sha256-x7nVa+dylj1IpxIZRwvI1d0D8cAc75lW+nR7JAesmAw=' 'sha256-5Lyr8y7E8xbuoxu6G4s/77dxllIcBFnR48AW+WfTdzU=' 'sha256-xyVamawC+SEjRTuPljnBLjERthpP4E0nTPF9PmgH8qE=' 'sha256-ytvGIiln4r4Prral4D78ZFwVSd95WD0KUme1qH3+vJo=' https://www.googletagmanager.com; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://tile.googleapis.com data: blob: https://tile.openstreetmap.org https://server.arcgisonline.com https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://tile.googleapis.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; font-src 'self'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-src 'none'; script-src 'self' 'sha256-x7nVa+dylj1IpxIZRwvI1d0D8cAc75lW+nR7JAesmAw=' 'sha256-5Lyr8y7E8xbuoxu6G4s/77dxllIcBFnR48AW+WfTdzU=' 'sha256-v9dpFC8Zle6MKV5twKd/m9xJbQATD9Z42hB0zcajq7o=' 'sha256-mNz6j/E/v6cIiNRkBeM7AESUVO2um6BIJqK4m+67j8g=' https://www.googletagmanager.com; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://tile.googleapis.com data: blob: https://tile.openstreetmap.org https://server.arcgisonline.com https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://tile.googleapis.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; font-src 'self'; upgrade-insecure-requests">
 <link rel="manifest" href="./app.webmanifest">
 <meta name="theme-color" content="#07162e">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -48,8 +48,17 @@ html { transition: --bg 260ms ease-in-out, --card 260ms ease-in-out, --ink 260ms
 }
 </style><script>
 const root=document.documentElement
-let dark=true
-try{dark=localStorage.getItem('map-ui')!=='light'}catch{}
+function mapThemePeriod(){
+ const d=new Date(),h=d.getHours()
+ if(h<7)d.setDate(d.getDate()-1)
+ d.setHours(h>=7&&h<19?7:19,0,0,0)
+ return d
+}
+let mapPeriod=mapThemePeriod(),dark=mapPeriod.getHours()===19
+try{
+ const saved=localStorage.getItem('map-ui')
+ if(localStorage.getItem('map-ui-period')===String(+mapPeriod)&&(saved==='light'||saved==='dark'))dark=saved==='dark'
+}catch{}
 root.classList.toggle('night',dark)
 </script><style>
 #supportAuthor{box-sizing:border-box;text-decoration:none;font-weight:500}
@@ -78,8 +87,24 @@ const sw=document.getElementById('switch')
 function appearance(){
 sw.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(dark?'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>':'<path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/>')+'</svg>'+(dark?'Світла тема':'Темна тема')
 }
-sw.onclick=()=>{dark=root.classList.toggle('night');appearance();try{localStorage.setItem('map-ui',dark?'dark':'light')}catch{}}
+function refreshMapTheme(){
+ const period=mapThemePeriod()
+ if(+period===+mapPeriod)return
+ mapPeriod=period
+ dark=period.getHours()===19
+ root.classList.toggle('night',dark)
+ appearance()
+}
+sw.onclick=()=>{
+ mapPeriod=mapThemePeriod()
+ dark=root.classList.toggle('night')
+ appearance()
+ try{localStorage.setItem('map-ui',dark?'dark':'light');localStorage.setItem('map-ui-period',String(+mapPeriod))}catch{}
+}
 appearance()
+setInterval(refreshMapTheme,15000)
+document.addEventListener('visibilitychange',refreshMapTheme)
+window.addEventListener('pageshow',refreshMapTheme)
 </script><h1>Обвал та демонтаж будинків <em>у <span style="white-space:nowrap">Сіверськодонецьку<sup class="beta" title="Бета-версія" aria-label="Бета-версія">β</sup></span></em></h1>
 <nav><button id=maptab class=on>Мапа</button><button id=stats>Статистика</button><button id=stars>☆ Обрані</button></nav><div id=report hidden></div><div id=searchpanel>
 <input id=q type=search placeholder="Пошук за вулицею або номером" aria-label="Адреса">
