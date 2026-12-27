@@ -38,8 +38,9 @@ let dark=true
 try{dark=localStorage.getItem('map-ui')!=='light'}catch{}
 root.classList.toggle('night',dark)
 </script><style>
-#aboutOpen{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--accent);background:var(--card);border:1px solid var(--line);width:100%;padding:9px;margin:10px 0 14px;border-radius:9px;font-size:13px}
-#aboutOpen:hover,#aboutClose:hover{background:var(--hover)}
+#supportAuthor{box-sizing:border-box;text-decoration:none;font-weight:500}
+#supportAuthor,#aboutOpen{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--accent);background:var(--card);border:1px solid var(--line);width:100%;padding:9px;margin:10px 0 14px;border-radius:9px;font-size:13px}
+#supportAuthor:hover,#aboutOpen:hover,#aboutClose:hover{background:var(--hover)}
 #aboutMap{padding:0;width:min(560px,94vw);max-height:86vh;max-height:86dvh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--ink);box-shadow:0 20px 80px #0005;font:400 14px/1.6 e-Ukraine,sans-serif}
 #aboutMap::backdrop{background:#030b20aa;backdrop-filter:blur(4px)}
 #aboutHead{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--bg);padding:12px 20px;border-bottom:1px solid var(--line)}
@@ -71,7 +72,7 @@ appearance()
 <header>Шари мапи<button id=reset>Скинути фільтри</button></header><div id=filters></div>
 <div id=modes><button id=normal class=on>Будинки</button><button id=thermal>Теплова мапа</button></div><p id=hint>Наблизьте мапу, щоб побачити контури та номери.</p><header>Згадки за роками <button id=alltime>Усі роки</button></header><input id=time type=range min=2022 max=2027 value=2027 aria-label="Рік згадки"><div id=ticks>2022 2023 2024 2025 2026 Усі</div><p id=period></p><select hidden id=year aria-label="Рік у тексті"><option value="">Усі роки й записи без дати</option></select>
 <header><span id=count></span><a href="https://www.google.com/maps/d/viewer?mid=1e1nrKzKeFwd3RZix1LFkNeuagLJUDao" target=_blank>Оригінал ↗</a></header>
-<p>Автор мапи — <a href="https://t.me/kitsunetg" target=_blank>@kitsunetg</a>. Фото з відкритих джерел.</p><button id="aboutOpen" aria-haspopup="dialog" aria-controls="aboutMap"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="7"/><path d="M8 7v5M8 4v1.5"/></svg>Про мапу</button><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;margin:0 0 12px">
+<p>Автор мапи — <a href="https://t.me/kitsunetg" target=_blank>@kitsunetg</a>. Фото з відкритих джерел.</p><a id="supportAuthor" href="https://send.monobank.ua/jar/4C58vxcrnh" target="_blank" rel="noopener noreferrer"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 21 3.5 12.5C-2 6.5 6 .5 12 7c6-6.5 14-.5 8.5 5.5Z"/></svg>Підтримати автора</a><button id="aboutOpen" aria-haspopup="dialog" aria-controls="aboutMap"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="7"/><path d="M8 7v5M8 4v1.5"/></svg>Про мапу</button><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;margin:0 0 12px">
 <a href="./houses/">Усі адреси ↗</a>
 <button hidden id="installApp" aria-expanded="false" aria-controls="installHelp" style="color:var(--accent);background:var(--card);font-size:12px;padding:8px 10px;border:1px solid var(--line);border-radius:9px">Встановити мапу</button>
 </div>
