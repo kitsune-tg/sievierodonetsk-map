@@ -133,7 +133,12 @@ def run(args):
                         f.replace(CACHE/f.name)
             state.update(rows=rows,revision=rev)
         state['layers']=names
-    rows=state['rows']
+    # Apply the editor's date only to published data, keeping the KML cache intact.
+    rows=[dict(p) for p in state['rows']]
+    for p in rows:
+        if (p['i']==1 and re.search(r'Богдана Ліщини,?\s+17\b',p['n'])
+                and not re.search(r'\b20\d{2}\b',p['t'])):
+            p['t'] += '\nВул. Богдана Ліщини, 17 — станом на 31.12.2024 будинок повністю демонтовано.\nhttps://t.me/kitsunetg/8734'
     if out.exists():
         shutil.rmtree(out)
     shutil.copytree(SITE,out,ignore=shutil.ignore_patterns('photos'))
