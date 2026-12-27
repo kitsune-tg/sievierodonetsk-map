@@ -84,8 +84,8 @@ function report(){
  let arr=defs.map(([t,f])=>[t,f,total(data.filter(f))]),max=Math.max(1,...arr.map(x=>x[2]))
  for(let [t,f,n] of arr){let b=button('',()=>{clearFilters();filterFn=f;statLabel=t;render()});b.className='bar';b.style.setProperty('--pct',100*n/max+'%');b.innerHTML='<span>'+esc(t)+'</span><b>'+n+'</b>';r.append(b)}
  }
- rows('Адреси за категоріями',[...names.map((n,i)=>[n,x=>x.i===i]).filter(([n])=>n),['Повний демонтаж за описом',x=>[67,73,76].includes(x.legacy)],['Частковий за шаром або описом',x=>x.i===3||x.legacy===40]])
- r.insertAdjacentHTML('beforeend','<p>Шар демонтажу включає розпочаті роботи. Повний демонтаж враховано лише за прямою згадкою. Для Енергетиків, 1 враховано частковий демонтаж з опису сусіднього будинку на вул. Богдана Ліщини, 17.</p>')
+ rows('Адреси за категоріями',names.map((n,i)=>[n,x=>x.i===i]).filter(([n])=>n))
+ r.insertAdjacentHTML('beforeend','<p>Шар демонтажу включає розпочаті роботи.</p>')
  rows('Адреси за роками згадок',years.map(y=>[String(y),x=>x.years.includes(y)]).concat([['Без зазначеного року',x=>!x.years.length]]))
  r.insertAdjacentHTML('beforeend','<p>Враховано роки з описів, зокрема дати знімків. Вони можуть відрізнятися від дат подій.</p>')
  for(let [k,title] of [['street','Вулиці'],['area','Квартали й мікрорайони']]){
