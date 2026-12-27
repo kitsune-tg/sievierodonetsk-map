@@ -139,6 +139,14 @@ def run(args):
         if (p['i']==1 and re.search(r'Богдана Ліщини,?\s+17\b',p['n'])
                 and not re.search(r'\b20\d{2}\b',p['t'])):
             p['t'] += '\nВул. Богдана Ліщини, 17 — станом на 31.12.2024 будинок повністю демонтовано.\nhttps://t.me/kitsunetg/8734'
+        if p['i']==1 and re.search(r'Центральний,?\s+42\s*\.?$',p['n']):
+            for date, event, post in [
+                ('06.09.2026', 'Тривали демонтажні роботи.', '13467'),
+                ('25.09.2026', 'Від будинку залишилися лише уламки.', '13625'),
+            ]:
+                url = 'https://t.me/kitsunetg/' + post
+                if url not in p['t']:
+                    p['t'] += f'\n{date} — {event}\n{url}'
     if out.exists():
         shutil.rmtree(out)
     shutil.copytree(SITE,out,ignore=shutil.ignore_patterns('photos'))
