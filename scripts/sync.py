@@ -290,8 +290,9 @@ def run(args):
     if args.base:
         markup=markup.replace('<meta charset=utf-8>','<meta charset=utf-8>\n<link rel="canonical" href="'+args.base.rstrip('/')+'/">',1)
         page.write_text(markup,"utf8")
-    source_header='<header><span id=count>'
-    if not args.offline and not args.kml and source_header in markup:
+    if not args.offline and not args.kml:
+        counter=re.search(r"""<span\b[^>]*\sid\s*=\s*["']?count["']?(?=[\s>])""",markup,re.I)
+
         synced=datetime.now(ZoneInfo('Europe/Kyiv'))
         stamp=(
             '<div id="map-sync" style="font-size:12px;line-height:1.55;color:var(--muted)">'
@@ -299,7 +300,8 @@ def run(args):
             f'<time datetime="{synced.isoformat(timespec="minutes")}">'
             f'{synced:%d.%m.%Y, %H:%M}</time> (Київ)</div>'
         )
-        end=markup.index('</header>',markup.index(source_header))+len('</header>')
+        anchor=markup.find('</header>',counter.end()) if counter else -1
+        end=anchor+len('</header>') if anchor>=0 else markup.find('</aside>')
         page.write_text(markup[:end]+stamp+markup[end:],'utf8')
     changed=state!=old
     if changed:
