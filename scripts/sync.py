@@ -75,6 +75,107 @@ def meta(page):
 def position(p):
     return f"{p['x']:.7f},{p['y']:.7f}"
 
+def house_number(name):
+    # Keep Ukrainian suffixes distinct, including 8Б and 8В.
+    m=re.search(r'(?:^|[,\s])([0-9]+(?:/[0-9]+)?(?:[ -]?[а-яіїєґa-z])?)\.?$',name.strip(),re.I)
+    if not m:
+        return ''
+    return re.sub('[ -]','',m[1].upper()).translate(str.maketrans('ABCEHKMOPTX','АВСЕНКМОРТХ'))
+
+def outline_distance(p,poly):
+    # Local metres; ray crossing and distance to the closest edge.
+    k=111320*math.cos(math.radians(p['y']))
+    pts=[((lon-p['x'])*k,(lat-p['y'])*111320) for lat,lon in poly]
+    inside=False
+    distance=math.inf
+    for (x,y),(u,v) in zip(pts,pts[1:]):
+        dx,dy=u-x,v-y
+        if (y>0)!=(v>0) and x-y*dx/dy>0:
+            inside=not inside
+        t=max(0,min(1,-(x*dx+y*dy)/(dx*dx+dy*dy or 1)))
+        distance=min(distance,math.hypot(x+t*dx,y+t*dy))
+    return 0 if inside else distance
+
+def find_outline(p,ways):
+    number=house_number(p['n'])
+    hits=[]
+    nearby=[]
+    for way in ways:
+        tags=way.get('tags',{})
+        if way.get('type')!='way' or tags.get('building') in (None,'no','garage','garages','roof','shed'):
+            continue
+        geometry=way.get('geometry',[])
+        if not 4<=len(geometry)<=600 or not all(geometry):
+            continue
+        poly=[[pt['lat'],pt['lon']] for pt in geometry]
+        if poly[0]!=poly[-1] or not all(abs(y-p['y'])<.006 and abs(x-p['x'])<.009 for y,x in poly):
+            continue
+        distance=outline_distance(p,poly)
+        raw=tags.get('addr:housenumber','')
+        same=bool(number and house_number(raw)==number)
+        street=tags.get('addr:street','')
+        street=re.sub(r'\b(вулиця|проспект|шосе|бульвар|провулок)\b','',street.lower()).strip()
+        if street and street not in p['n'].lower():
+            same=False
+        candidate={'id':int(way['id']),'poly':poly}
+        if distance==0:
+            hits.append(candidate if same or (not raw and (not street or street in p['n'].lower())) else None)
+        elif distance<=15 and same:
+            nearby.append(candidate)
+    choices=hits or nearby
+    return choices[0] if len(choices)==1 else None
+
+def fetch_outlines(points):
+    query='[out:json][timeout:20];('+''.join(
+        f'way["building"](around:45,{p["y"]:.7f},{p["x"]:.7f});' for p in points
+    )+');out geom;'
+    result=subprocess.run(['curl','-fsS','--connect-timeout','6','--max-time','30',
+        '--max-filesize','4194304','-A','SievierodonetskMap/1.0 (+https://kitsune-tg.github.io/sievierodonetsk-map/)',
+        '--data-urlencode','data='+query,'https://overpass-api.de/api/interpreter'],
+        stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=35,check=True)
+    data=json.loads(result.stdout)
+    if 'remark' in data or not isinstance(data.get('elements'),list):
+        raise ValueError('Incomplete Overpass result')
+    return data['elements']
+
+def enrich_outlines(rows,reference,state):
+    today=datetime.now(ZoneInfo('Europe/Kyiv')).date().toordinal()
+    saved=dict(state.get('osmOutlines',{}))
+    waiting=dict(state.get('osmRetry',{}))
+    pending={}
+    for p in rows:
+        key=position(p)
+        if not (48.85<p['y']<49.05 and 38.35<p['x']<38.65):
+            continue
+        if reference.get(key,{}).get('poly'):
+            continue
+        token=key+'|'+p['n']
+        if token in saved:
+            reference[key]={**reference.get(key,{'area':'Не визначено'}),**saved[token]}
+        elif waiting.get(token,0)<=today:
+            pending[token]=p
+    if not pending:
+        return
+    batch=list(pending.items())[:30]
+    try:
+        ways=fetch_outlines([p for _,p in batch])
+        for token,p in batch:
+            found=find_outline(p,ways)
+            if found:
+                saved[token]=found
+                key=position(p)
+                reference[key]={**reference.get(key,{'area':'Не визначено'}),**found}
+                waiting.pop(token,None)
+                print('OSM outline:',key,found['id'])
+            else:
+                waiting[token]=today+1
+                print('OSM marker only:',position(p))
+    except (OSError,subprocess.SubprocessError,ValueError,KeyError,TypeError,ArithmeticError,AttributeError) as exc:
+        print('OSM lookup unavailable, keeping markers:',type(exc).__name__)
+        return
+    state.update(osmOutlines=saved,osmRetry=waiting)
+
+
 def identity(p):
     return position(p)+'/'+str(p['i'])
 
@@ -162,6 +263,8 @@ def run(args):
             im.verify()
         shutil.copyfile(src,out/'photos'/f)
     reference=json.loads((ROOT/'reference.json').read_text('utf8'))
+    if not args.offline and not args.kml:
+        enrich_outlines(rows,reference,state)
     geography=[reference.get(position(p),{'area':'Не визначено'}) for p in rows]
     stats=None
     if not args.offline:
