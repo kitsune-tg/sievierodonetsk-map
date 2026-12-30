@@ -70,6 +70,67 @@ function paint(){
  }
 }
 function interactNumber(p){L.marker(p.ll,{icon:L.divIcon({className:'number',iconSize:[32,25],html:'<span style="background:'+colors[p.i]+'">'+p.num+'</span>'})}).addTo(group).bindTooltip(esc(p.n)).on('click',e=>previewHouse(p,e.target))}
+let demolitionYear
+function firstDemolitionMonth(text){
+ const words='січня лютого березня квітня травня червня липня серпня вересня жовтня листопада грудня'.split(' ')
+ const months='січень лютий березень квітень травень червень липень серпень вересень жовтень листопад грудень'.split(' ')
+ const clean=text.toLowerCase().replace(/https?:\/\/\S+/g,' ')
+ const dates=[]
+ function add(y,m,d=1){
+   y=Number(y);m=Number(m)
+   if(y>=2022&&y<=lastYear&&m>=1&&m<=12&&d>=1&&d<=new Date(y,m,0).getDate())dates.push(y*100+m)
+ }
+ for(const [,day,m,y] of clean.matchAll(/(?<![\d.])(?:(\d{1,2})\.)?(\d{1,2})\.(20\d\d|\d\d)(?!\d)/g)){
+   if(y.length===4||day)add(y.length===2?'20'+y:y,m,day)
+ }
+ for(const [,y,m] of clean.matchAll(/\b(20\d\d)-(\d\d)\b/g))add(y,m)
+ for(const [,word,y] of clean.matchAll(/([а-яіїєґ]+)\s+(20\d\d)\b/gu))add(y,Math.max(words.indexOf(word),months.indexOf(word))+1)
+ return dates.length?Math.min(...dates):null
+}
+function demolitionChart(parent){
+ const first=new Map()
+ for(const p of data){
+   if(p.i!==1)continue
+   const date=firstDemolitionMonth(p.t||'')
+   if(!first.has(p.key)||date&&(!first.get(p.key)||date<first.get(p.key)))first.set(p.key,date)
+ }
+ const block=document.createElement('div')
+ block.id='demolitionChart'
+ block.innerHTML='<h3>Демонтаж за місяцями</h3><p>Кожну адресу рахуємо один раз за найранішою датою в описі шару “Демонтаж будинків”. Це може бути дата фото або початку робіт, а не завершення демонтажу.</p><label>Рік <select></select></label><p role="status"></p><div></div>'
+ parent.append(block)
+ const select=block.querySelector('select'),bars=block.lastElementChild
+ const months='Січень Лютий Березень Квітень Травень Червень Липень Серпень Вересень Жовтень Листопад Грудень'.split(' ')
+ const dates=[...first.values()]
+ for(const year of years.slice().reverse())select.add(new Option(year,year))
+ select.value=String(demolitionYear||Math.max(...dates.filter(Boolean).map(d=>Math.floor(d/100)),years[0]))
+ function row(label,code,count,max){
+   const b=button('',()=>{
+     clearFilters()
+     filterFn=p=>p.i===1&&first.get(p.key)===code
+     statLabel='Демонтаж · '+label+(code?' '+demolitionYear:'')
+     render()
+     $('maptab').focus({preventScroll:true})
+   })
+   b.className='bar'
+   b.disabled=!count
+   b.style.cursor=count?'pointer':'default'
+   b.style.setProperty('--pct',100*count/max+'%')
+   b.innerHTML='<span>'+label+'</span><b>'+count+'</b>'
+   bars.append(b)
+ }
+ select.onchange=()=>{
+   demolitionYear=Number(select.value)
+   bars.replaceChildren()
+   const counts=months.map((_,i)=>dates.filter(d=>d===demolitionYear*100+i+1).length)
+   block.querySelector('[role=status]').textContent='Адрес за '+demolitionYear+' рік — '+counts.reduce((a,b)=>a+b,0)
+   const max=Math.max(1,...counts)
+   counts.forEach((n,i)=>row(months[i],demolitionYear*100+i+1,n,max))
+   const unknown=dates.filter(d=>d===null).length
+   if(unknown)row('Без місяця або року · весь архів',null,unknown,unknown)
+ }
+ select.onchange()
+}
+
 function report(){
  let r=$('report')
  r.innerHTML='<h2>Архів міста</h2><div class=metrics>'+[[total(data),'Унікальні адреси'],[data.length,'Записи'],[data.reduce((s,p)=>s+p.u.length,0),'Фото в записах'],[Number(settings.views).toLocaleString('uk-UA'),'Перегляди оригіналу']].map(([n,t])=>'<div><strong>'+n+'</strong>'+t+'</div>').join('')+'</div><p><a href="https://www.google.com/maps/d/viewer?mid=1e1nrKzKeFwd3RZix1LFkNeuagLJUDao" target="_blank">Google My Maps ↗</a> · '+esc(settings.date)+'. Лічильник оригіналу без відвідувань цього сайту.</p><p>Весь архів. Будинки рахуємо за нормалізованими адресами. Адреса може бути в кількох категоріях. Натисніть рядок, щоб знайти її на мапі.</p>'
@@ -86,6 +147,7 @@ function report(){
  }
  rows('Адреси за категоріями',names.map((n,i)=>[n,x=>x.i===i]).filter(([n])=>n))
  r.insertAdjacentHTML('beforeend','<p>Шар демонтажу включає розпочаті роботи.</p>')
+ demolitionChart(r)
  rows('Адреси за роками згадок',years.map(y=>[String(y),x=>x.years.includes(y)]).concat([['Без зазначеного року',x=>!x.years.length]]))
  r.insertAdjacentHTML('beforeend','<p>Враховано роки з описів, зокрема дати знімків. Вони можуть відрізнятися від дат подій.</p>')
  for(let [k,title] of [['street','Вулиці'],['area','Квартали й мікрорайони']]){
