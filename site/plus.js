@@ -205,3 +205,63 @@ function viewer(p,j){
  el.onpointerup=el.onpointercancel=()=>drag=null
  dlg.showModal();go(j)
 }
+
+
+function relativeSync(){
+ const wrap=document.getElementById('map-sync')
+ const time=wrap?.querySelector('time')
+ const stamp=Date.parse(time?.dateTime)
+ if(!Number.isFinite(stamp))return
+ const exact=wrap.textContent.trim()
+ const btn=document.createElement('button')
+ btn.type='button'
+ btn.style.cssText='padding:3px 0;background:transparent;color:inherit;font:inherit;text-align:left;text-decoration:underline dotted;text-underline-offset:3px'
+ wrap.style.fontSize='calc(12px * var(--reader-scale,1))'
+ btn.title=exact
+ btn.append(time)
+ wrap.replaceChildren(btn)
+ let expanded=false
+ const days=new Intl.RelativeTimeFormat('uk',{numeric:'always'})
+ function update(){
+   const min=Math.floor((Date.now()-stamp)/60000)
+   const ago=min<1?'щойно':min<60?min+' хв тому':min<1440?Math.floor(min/60)+' год тому':days.format(-Math.floor(min/1440),'day')
+   time.textContent=expanded||min<0?exact:'Оновлено '+ago
+   btn.setAttribute('aria-label',time.textContent+(expanded?'. Показати, скільки часу минуло':'. '+exact))
+ }
+ btn.onclick=()=>{expanded=!expanded;update()}
+ btn.onkeydown=e=>{if(e.key==='Escape'){expanded=false;update()}}
+ update()
+ setInterval(update,15000)
+ document.addEventListener('visibilitychange',update)
+ window.addEventListener('pageshow',update)
+}
+
+function mapChanges(){
+ const about=document.getElementById('aboutText')
+ if(!about)return
+ const log=document.createElement('details')
+ log.style.cssText='margin:14px 0;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:10px'
+ log.innerHTML='<summary style="cursor:pointer;color:var(--accent);font-weight:500">Що нового</summary>'
+ for(const [date,items] of [
+   ['30 грудня 2026',[
+     'Під лічильником записів видно, скільки часу минуло після синхронізації. Натисніть на час, щоб побачити точну дату й час за Києвом.',
+     'У статистиці можна обрати рік і місяць першої згадки про демонтаж та переглянути відповідні адреси на мапі.']],
+   ['29 грудня 2026',[
+     'У меню “Доступність” можна збільшити текст до 200% та ввімкнути високий контраст.',
+     'Картки будинків і фотографії можна відкривати з клавіатури. Клавіша Esc закриває їх.',
+     'Під час синхронізації сайт шукає контури будинків в OpenStreetMap. Якщо збіг неоднозначний, на мапі залишається позначка.']],
+   ['28 грудня 2026',['Бічна панель плавно згортається вліво на комп’ютері та вниз на телефоні.']],
+   ['27 грудня 2026',['Темна тема вмикається о 19:00, а світла — о 07:00 за часом пристрою. Тему можна змінити вручну.']]
+ ]){
+   const heading=document.createElement('h3'),list=document.createElement('ul')
+   heading.textContent=date
+   for(const item of items){
+     const li=document.createElement('li')
+     li.textContent=item
+     list.append(li)
+   }
+   log.append(heading,list)
+ }
+ about.prepend(log)
+}
+document.addEventListener('DOMContentLoaded',()=>{relativeSync();mapChanges()},{once:true})
