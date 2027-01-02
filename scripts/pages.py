@@ -102,7 +102,10 @@ def build(out,rows,geo,names,base):
             body+='</div></article>'
         body+='<p>Дати в описах можуть стосуватися публікації фото.</p><a href="../">Усі адреси</a> · <a href="https://t.me/Kitsune_Pryimalnya_bot">Повідомити про помилку</a>'
         (path/'index.html').write_text(doc(title,desc,url,cover,body,'../../'),'utf8')
-    (root/'index.html').write_text(doc('Адреси будинків у Сіверськодонецьку','Архів обвалів і демонтажу будинків за адресами.',urls[1],'share.jpg','<h1>Адреси будинків</h1><ul>'+''.join(items)+'</ul>','../'),'utf8')
+    (root/'index.html').write_text(doc('Адреси будинків у Сіверськодонецьку','Архів обвалів і демонтажу будинків за адресами.',urls[1],'share.jpg','<h1>Адреси будинків</h1><a href="../registry/">Реєстр будинків</a><ul>'+''.join(items)+'</ul>','../'),'utf8')
+    import registry
+    registry.build(out,rows,geo,names,base,doc)
+    urls.append(base+'registry/')
     if base.startswith('https://'):
         (out/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+''.join('<url><loc>'+e(u)+'</loc></url>\n' for u in urls)+'</urlset>','utf8')
 
